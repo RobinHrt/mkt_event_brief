@@ -1,0 +1,11 @@
+[package]
+name = "event_brief"
+address = "github.com/RobinHrt/mkt_event_brief"
+version = "1.0.0"
+description = "Event Brief Generator: parallel messaging, logistics, and content planning"
+license = "MIT"
+mthds_version = ">=1.0.0"
+main_pipe = "generate_event_brief"
+
+[exports.mkt_event_brief]
+pipes = ["generate_event_brief", "develop_messaging", "plan_logistics", "plan_content_needs", "parallel_planning", "compile_event_brief"]

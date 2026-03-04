@@ -1,0 +1,202 @@
+domain = "mkt_event_brief"
+description = "Generates a complete event planning brief by running messaging development, logistics planning, and content needs assessment in parallel, then compiling into a comprehensive pre-event brief with post-event ROI template."
+main_pipe = "generate_event_brief"
+
+# --- Concepts ---
+
+[concept.MessagingFramework]
+description = "Event messaging framework with primary message, supporting messages, and competitive landmines"
+refines = "Text"
+
+[concept.LogisticsPlan]
+description = "Event logistics plan with checklist, budget breakdown, and lead capture strategy"
+refines = "Text"
+
+[concept.ContentNeedsPlan]
+description = "Event content needs assessment covering signage, presentations, handouts, and social assets"
+refines = "Text"
+
+[concept.ParallelPlanningResult]
+description = "Combined results from parallel messaging, logistics, and content planning"
+
+[concept.ParallelPlanningResult.structure]
+messaging_framework = { type = "concept", concept_ref = "mkt_event_brief.MessagingFramework", description = "Event messaging framework", required = true }
+logistics_plan = { type = "concept", concept_ref = "mkt_event_brief.LogisticsPlan", description = "Event logistics plan", required = true }
+content_needs_plan = { type = "concept", concept_ref = "mkt_event_brief.ContentNeedsPlan", description = "Event content needs", required = true }
+
+[concept.EventBrief]
+description = "Comprehensive event planning brief with pre-event strategy and post-event ROI template"
+
+[concept.EventBrief.structure]
+event_name = { type = "text", description = "Name of the event", required = true }
+event_type = { choices = ["trade_show", "conference", "webinar", "field_event", "executive_dinner"], description = "Type of event", required = true }
+event_date = { type = "text", description = "Event date(s)" }
+event_location = { type = "text", description = "Event location" }
+goal_type = { choices = ["lead_generation", "brand_awareness", "customer_engagement", "partner_development"], description = "Primary event goal type", required = true }
+measurable_targets = { type = "text", description = "Specific measurable targets: leads, meetings, pipeline, brand impressions", required = true }
+target_audience = { type = "text", description = "Target audience profile for this event", required = true }
+messaging_framework = { type = "text", description = "Primary message, supporting messages, differentiators, competitive landmines", required = true }
+logistics_checklist = { type = "text", description = "Logistics checklist with owners and deadlines", required = true }
+budget_breakdown = { type = "text", description = "Budget breakdown by category", required = true }
+content_needs = { type = "text", description = "Required content assets: signage, presentations, handouts, social", required = true }
+pre_event_promotion_plan = { type = "text", description = "Pre-event promotion and outreach plan", required = true }
+lead_capture_strategy = { type = "text", description = "How leads will be captured and qualified at the event", required = true }
+roi_metrics_to_collect = { type = "text", description = "Metrics to collect post-event for ROI calculation" }
+roi_calculation_framework = { type = "text", description = "Formula and methodology for calculating event ROI" }
+follow_up_sequence = { type = "text", description = "Post-event follow-up touchpoints (Day 1, 3, 7, 14)" }
+
+# --- Pipes ---
+
+[pipe.develop_messaging]
+type = "PipeLLM"
+description = "Develop event messaging framework"
+inputs = { event_details = "Text", brand_guidelines = "Text" }
+output = "MessagingFramework"
+model = "$writing-creative"
+prompt = """You are an event marketing strategist developing the messaging framework.
+
+Event Details:
+@event_details
+
+Brand Guidelines:
+@brand_guidelines
+
+Create a comprehensive event messaging framework:
+
+1. **Primary message**: One sentence that captures the core message for this event. It should be memorable and aligned with brand voice.
+
+2. **Supporting messages** (3-5): Each supporting a different aspect of the primary message. These will be used across booth signage, presentations, and conversations.
+
+3. **Key differentiators to emphasize**: What sets us apart and is most relevant to this event's audience?
+
+4. **Competitive landmines to avoid**: Topics or claims that could backfire given competitor presence or audience knowledge.
+
+5. **Elevator pitch**: 30-second version for booth staff to use in conversations.
+
+Make the messaging specific to the event type and audience, not generic marketing speak."""
+
+[pipe.plan_logistics]
+type = "PipeLLM"
+description = "Plan event logistics, budget, and lead capture"
+inputs = { event_details = "Text", historical_data = "Text" }
+output = "LogisticsPlan"
+model = "$writing-factual"
+prompt = """You are an event operations manager planning logistics.
+
+Event Details:
+@event_details
+
+Historical Data (from previous events):
+@historical_data
+
+Create a comprehensive logistics plan:
+
+1. **Logistics checklist**: List every task that needs to happen, with suggested owner role and deadline (relative to event date, e.g., T-30 days, T-7 days, T-1 day).
+
+2. **Budget breakdown**: Break down the budget by category (booth/venue, travel, swag/materials, sponsorship, content production, staffing, miscellaneous). If historical data provides benchmarks, reference them.
+
+3. **Lead capture strategy**: How will leads be captured? Badge scanning, form fills, QR codes, business card collection? How will they be qualified (hot/warm/cold)?
+
+4. **Pre-event promotion plan**: What outreach happens before the event? Email campaigns, social posts, personal invitations, meeting pre-scheduling.
+
+5. **Staffing plan**: How many people are needed? What roles (booth staff, executives, technical demos)?
+
+Reference historical data to set realistic expectations and avoid past mistakes."""
+
+[pipe.plan_content_needs]
+type = "PipeLLM"
+description = "Assess content needs for the event"
+inputs = { event_details = "Text", brand_guidelines = "Text" }
+output = "ContentNeedsPlan"
+model = "$writing-factual"
+prompt = """You are a content marketing manager assessing event content needs.
+
+Event Details:
+@event_details
+
+Brand Guidelines:
+@brand_guidelines
+
+List every content asset needed for this event:
+
+1. **Booth/venue signage**: Banners, backdrops, table displays — list dimensions and key messages for each.
+
+2. **Presentations**: Keynotes, demos, or breakout sessions — outline structure and key slides.
+
+3. **Handouts**: Brochures, one-pagers, case studies — list each with purpose and audience.
+
+4. **Social assets**: Pre-event teasers, live event posts, post-event recaps — specify formats and platforms.
+
+5. **Digital content**: Landing pages, email templates, follow-up content.
+
+6. **Production timeline**: When each asset needs to be final, accounting for review cycles and printing/production lead times.
+
+Prioritize assets by impact: must-have vs. nice-to-have."""
+
+[pipe.parallel_planning]
+type = "PipeParallel"
+description = "Run messaging, logistics, and content planning in parallel"
+inputs = { event_details = "Text", historical_data = "Text", brand_guidelines = "Text" }
+output = "ParallelPlanningResult"
+branches = [
+    { pipe = "develop_messaging", result = "messaging_framework" },
+    { pipe = "plan_logistics", result = "logistics_plan" },
+    { pipe = "plan_content_needs", result = "content_needs_plan" },
+]
+add_each_output = true
+combined_output = "ParallelPlanningResult"
+
+[pipe.compile_event_brief]
+type = "PipeLLM"
+description = "Compile comprehensive event brief from parallel planning outputs"
+inputs = { planning = "ParallelPlanningResult", event_details = "Text" }
+output = "EventBrief"
+model = "$engineering-structured"
+prompt = """You are a senior event marketing manager compiling the final event brief.
+
+Event Details:
+@event_details
+
+Messaging Framework:
+@planning.messaging_framework
+
+Logistics Plan:
+@planning.logistics_plan
+
+Content Needs:
+@planning.content_needs_plan
+
+Compile a comprehensive event brief that integrates all planning outputs:
+
+1. **Event identification**: Name, type (trade_show/conference/webinar/field_event/executive_dinner), date, location.
+
+2. **Goals**: Select the primary goal type (lead_generation/brand_awareness/customer_engagement/partner_development) and set specific measurable targets for leads, meetings, pipeline, and impressions.
+
+3. **Target audience**: Define who we want to reach at this event.
+
+4. **Messaging framework**: Synthesize the primary message, supporting messages, differentiators, and competitive landmines.
+
+5. **Logistics**: Compile the checklist, budget breakdown, and staffing plan.
+
+6. **Content needs**: List all required assets with timeline.
+
+7. **Pre-event promotion**: Outline the promotion plan.
+
+8. **Lead capture**: Detail the lead capture and qualification strategy.
+
+9. **Post-event ROI**:
+   - What metrics to collect (leads, meetings, pipeline, deal influence)
+   - ROI formula: (pipeline generated - total cost) / total cost
+   - Follow-up sequence: Day 1, Day 3, Day 7, Day 14 touchpoints with specific actions
+
+Make the brief actionable — someone picking this up should know exactly what to do and when."""
+
+[pipe.generate_event_brief]
+type = "PipeSequence"
+description = "Generate event brief by running parallel planning then compiling results"
+inputs = { event_details = "Text", historical_data = "Text", brand_guidelines = "Text" }
+output = "EventBrief"
+steps = [
+    { pipe = "parallel_planning", result = "planning" },
+    { pipe = "compile_event_brief", result = "event_brief" },
+]
